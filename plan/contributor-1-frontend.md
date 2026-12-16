@@ -19,12 +19,12 @@
 
 ### День 1: Инициализация VitePress, структура базы и API-контракт
 - [ ] Вместе с командой выбрать предметную область (домен) и утвердить дерево из **22 статей** (4–5 тематических разделов по 4–5 статей).
-- [ ] Настроить `package.json` в корне репозитория (`docs:dev`, `docs:build`, `docs:preview`) и конфигурацию `docs/.vitepress/config.mts` (заголовок, язык `ru-RU`, `cleanUrls: true`, структура `sidebar` и `nav`).
-- [ ] Зафиксировать с **Контрибьютором 2** правило формирования URL из путей файлов (`docs/guide/setup.md` → `/guide/setup`), чтобы ссылки из RAG-ответа всегда вели на нужную страницу.
-- [ ] Зафиксировать JSON-контракт `POST /api/chat` (см. [PLAN.md](../PLAN.md)).
+- [x] Настроить `package.json` в корне репозитория (`docs:dev`, `docs:build`, `docs:preview`) и конфигурацию `docs/.vitepress/config.mts` (заголовок, язык `ru-RU`, `cleanUrls: true`, структура `sidebar` и `nav`).
+- [x] Зафиксировать с **Контрибьютором 2** правило формирования URL из путей файлов (`docs/guide/setup.md` → `/guide/setup`), чтобы ссылки из RAG-ответа всегда вели на нужную страницу.
+- [x] Зафиксировать JSON-контракт `POST /api/chat` (см. [PLAN.md](../PLAN.md)).
 
 ### День 2: Кастомизация темы + первые 3 статьи
-- [ ] Создать кастомную тему в `docs/.vitepress/theme/index.ts`, расширяющую `DefaultTheme` через слоты Layout (`layout-bottom` или `nav-bar-content-after`).
+- [x] Создать кастомную тему в `docs/.vitepress/theme/index.ts`, расширяющую `DefaultTheme` через слоты Layout (`layout-bottom` или `nav-bar-content-after`).
 - [ ] Настроить индивидуальный визуальный стиль в `docs/.vitepress/theme/custom.css`:
   - Переопределить палитру `--vp-c-brand-*`, фоны `--vp-c-bg*` для светлой и тёмной тем.
   - Подключить выразительную шрифтовую пару (например, `Manrope` / `Inter` + `JetBrains Mono`).

@@ -22,7 +22,7 @@
 ## План по дням (Дни 1–7)
 
 ### День 1: Структура монорепозитория, `mock-backend` и скрипт запуска стенда
-- [ ] Организовать структуру каталогов репозитория (`docs/`, `mock-backend/`, `backend/`, `scripts/`).
+- [x] Организовать структуру каталогов репозитория (`docs/`, `mock-backend/`, `backend/`, `scripts/`).
 - [ ] Написать лёгкий `mock-backend/` (~60 строк на FastAPI, запускается через `uv run`) на порту `8000` с поддержкой CORS:
   - `POST /api/reindex` — сканирует `docs/**/*.md` (игнорируя `.vitepress` и `public`), извлекает заголовки и пути статей (`docs/section/page.md` → `/section/page`).
   - `POST /api/chat` — возвращает JSON по контракту из [PLAN.md](../PLAN.md) с реальным `url` подходящей статьи (или `has_context: false`).
