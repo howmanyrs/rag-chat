@@ -1,0 +1,18 @@
+# Node / VitePress
+node_modules/
+docs/.vitepress/dist/
+docs/.vitepress/cache/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Vector DB & Local Env
+qdrant_data/
+.env
+.env.local
+
+# OS / Editor
+.DS_Store
