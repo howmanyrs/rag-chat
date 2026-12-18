@@ -30,7 +30,36 @@ export default defineConfig({
     ],
 
     search: {
-      provider: 'local'
+      provider: 'local',
+      options: {
+        translations: {
+          button: { buttonText: 'Поиск', buttonAriaLabel: 'Поиск' },
+          modal: {
+            displayDetails: 'Показать подробности',
+            resetButtonTitle: 'Сбросить',
+            backButtonTitle: 'Закрыть',
+            noResultsText: 'Ничего не найдено по запросу',
+            footer: {
+              selectText: 'выбрать',
+              navigateText: 'перейти',
+              closeText: 'закрыть'
+            }
+          }
+        }
+      }
+    },
+
+    socialLinks: [
+      { icon: 'github', link: 'https://github.com/howmanyrs/rag-chat' }
+    ],
+
+    editLink: {
+      pattern: 'https://github.com/howmanyrs/rag-chat/edit/main/docs/:path',
+      text: 'Предложить правку на GitHub'
+    },
+
+    footer: {
+      message: 'Проектный практикум · База знаний с RAG-ассистентом'
     },
 
     outline: {
@@ -47,6 +76,11 @@ export default defineConfig({
     lightModeSwitchTitle: 'Переключить на светлую тему',
     darkModeSwitchTitle: 'Переключить на тёмную тему',
     sidebarMenuLabel: 'Меню',
+    notFound: {
+      title: 'Страница не найдена',
+      quote: 'Возможно, её переместили или ещё не написали.',
+      linkText: 'На главную'
+    },
     returnToTopLabel: 'Наверх'
   }
 })

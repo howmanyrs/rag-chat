@@ -23,9 +23,35 @@ npm run docs:build     # собирает статику в docs/.vitepress/dist
 npm run docs:preview   # раздаёт собранный сайт на http://localhost:8080
 ```
 
-## 4. Как дальше работать с VitePress
+## 4. AI-ассистент (виджет чата)
+
+На каждой странице в правом нижнем углу есть кнопка **«Спросить»** (или `Alt+A` / `Option+A`). Виджет отправляет вопрос на `POST http://localhost:8000/api/chat` (контракт — в [PLAN.md](./PLAN.md), раздел 4) и показывает ответ с карточками источников.
+
+1. Запустите бэкенд на порту `8000` — сначала `mock-backend/`, потом основной `backend/` (как именно — в их README / `scripts/start_stand.sh`).
+2. Запустите сайт: `npm run docs:dev` и откройте `http://localhost:5173`.
+3. Нажмите «Спросить» и задайте вопрос.
+
+Если бэкенд не запущен, виджет так и напишет: «Сервер ассистента (localhost:8000) недоступен».
+
+**Другой адрес бэкенда** задаётся переменной `VITE_API_URL` (по умолчанию `http://localhost:8000`):
+
+```bash
+VITE_API_URL=http://192.168.1.10:8000 npm run docs:dev
+VITE_API_URL=http://192.168.1.10:8000 npm run docs:build
+```
+
+Для сборки адрес «зашивается» в сайт, поэтому после смены `VITE_API_URL` сайт нужно пересобрать.
+
+Код: `docs/.vitepress/theme/components/AiAssistantWidget.vue` (примеры вопросов — массив `EXAMPLES` в начале файла), подключение — слот `layout-bottom` в `docs/.vitepress/theme/index.ts`.
+
+## 5. Оформление
+
+- Цвета, шрифты, вид меню и таблиц — `docs/.vitepress/theme/custom.css` (тема «монохром + синий акцент», светлая и тёмная).
+- Список разделов на главной — компонент `DomainGrid.vue`. Он строится сам из `sidebar` в `config.mts`, отдельно править его не нужно.
+
+## 6. Как дальше работать с VitePress
 
 1. **Добавить новую статью:** создайте `.md`-файл в папке нужного раздела, например `docs/ai/embeddings.md`. Страница автоматически станет доступна по адресу `/ai/embeddings`.
 2. **Добавить статью в боковое меню:** добавьте пункт `{ text: 'Эмбеддинги', link: '/ai/embeddings' }` в массив `sidebar` файла `docs/.vitepress/config.mts`.
 3. **Настроить стили и цвета:** редактируйте CSS-переменные и правила в `docs/.vitepress/theme/custom.css`.
-4. **Подключить Vue-виджет AI-чата:** добавьте компонент `AiAssistantWidget.vue` в `docs/.vitepress/theme/components/` и подключите его в слот `'layout-bottom'` в `docs/.vitepress/theme/index.ts`.
+4. **Виджет AI-чата** уже подключён — см. раздел 4 выше.
