@@ -1,0 +1,24 @@
+[project]
+name = "rag-chat-backend"
+version = "0.1.0"
+description = "Поиск по статьям VitePress и ответы с источниками через GPT-6.2 Sol"
+requires-python = ">=3.11,<3.15"
+dependencies = [
+    "fastapi>=0.115",
+    "fastembed>=0.10,<0.11",
+    "markdown-it-py>=4",
+    "openai>=3.74,<4",
+    "pydantic-settings>=2.7",
+    "pyyaml>=6",
+    "qdrant-client>=1.21,<2",
+    "uvicorn>=0.32",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18,<3",
+    "pytest>=8",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
