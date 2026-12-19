@@ -11,6 +11,7 @@ venv/
 
 # Vector DB & Local Env
 qdrant_data/
+backend/.cache/
 .env
 .env.local
 
