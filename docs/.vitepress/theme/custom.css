@@ -1,20 +1,173 @@
 /*
- * Базовая кастомизация темы VitePress.
- * Все доступные CSS-переменные: https://vitepress.dev/guide/extending-default-theme
+ * Тема «Монохром + синий акцент».
+ * Почти всё — чёрный, белый и оттенки серого; синий только у ссылок,
+ * кнопок и активных пунктов меню, чтобы было видно, куда нажимать.
+ * Все переменные VitePress: https://vitepress.dev/guide/extending-default-theme
  */
-:root {
-  --vp-c-brand-1: #0f766e;
-  --vp-c-brand-2: #0d9488;
-  --vp-c-brand-3: #14b8a6;
-  --vp-c-brand-soft: rgba(20, 184, 166, 0.14);
 
-  --vp-home-hero-name-color: transparent;
-  --vp-home-hero-name-background: linear-gradient(120deg, #0f766e 25%, #0284c7);
+/* ---------- Палитра ---------- */
+:root {
+  --vp-c-brand-1: #2563eb;
+  --vp-c-brand-2: #1d4ed8;
+  --vp-c-brand-3: #2563eb;
+  --vp-c-brand-soft: rgba(37, 99, 235, 0.1);
+
+  --vp-c-bg: #ffffff;
+  --vp-c-bg-alt: #fafafa;
+  --vp-c-bg-soft: #f4f4f5;
+  --vp-c-bg-elv: #ffffff;
+
+  --vp-c-text-1: #111111;
+  --vp-c-text-2: #555555;
+  --vp-c-text-3: #8a8a8a;
+
+  --vp-c-divider: #ececec;
+  --vp-c-gutter: #ececec;
+  --vp-c-border: #e2e2e2;
+
+  /* Заголовок на главной — просто чёрный, без градиента */
+  --vp-home-hero-name-color: var(--vp-c-text-1);
+
+  /* Кнопки */
+  --vp-button-brand-bg: var(--vp-c-brand-1);
+  --vp-button-brand-hover-bg: var(--vp-c-brand-2);
+  --vp-button-brand-active-bg: var(--vp-c-brand-2);
+  --vp-button-alt-bg: transparent;
+  --vp-button-alt-border: var(--vp-c-border);
+  --vp-button-alt-hover-bg: var(--vp-c-bg-soft);
+
+  /* Шрифты: системный стек без внешних шрифтовых пакетов */
+  --vp-font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Блоки заметок — серые, без цветных заливок */
+  --vp-custom-block-info-bg: var(--vp-c-bg-soft);
+  --vp-custom-block-tip-bg: var(--vp-c-bg-soft);
+  --vp-custom-block-tip-border: transparent;
+  --vp-custom-block-info-border: transparent;
 }
 
 .dark {
-  --vp-c-brand-1: #2dd4bf;
-  --vp-c-brand-2: #14b8a6;
-  --vp-c-brand-3: #0d9488;
-  --vp-c-brand-soft: rgba(45, 212, 191, 0.16);
+  --vp-c-brand-1: #60a5fa;
+  --vp-c-brand-2: #93c5fd;
+  --vp-c-brand-3: #3b82f6;
+  --vp-c-brand-soft: rgba(96, 165, 250, 0.14);
+
+  --vp-c-bg: #0e0e0f;
+  --vp-c-bg-alt: #121213;
+  --vp-c-bg-soft: #1a1a1c;
+  --vp-c-bg-elv: #161618;
+
+  --vp-c-text-1: #ededed;
+  --vp-c-text-2: #a3a3a3;
+  --vp-c-text-3: #6e6e6e;
+
+  --vp-c-divider: #232326;
+  --vp-c-gutter: #232326;
+  --vp-c-border: #2c2c30;
+
+  --vp-button-brand-text: #0e0e0f;
+  --vp-button-brand-hover-text: #0e0e0f;
+  --vp-button-brand-active-text: #0e0e0f;
+}
+
+/* ---------- Типографика ---------- */
+.vp-doc h1,
+.vp-doc h2,
+.vp-doc h3 {
+  letter-spacing: -0.01em;
+}
+
+.vp-doc h2 {
+  border-top: none;
+  margin-top: 40px;
+}
+
+.vp-doc a {
+  text-decoration: none;
+}
+
+.vp-doc a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.vp-doc p,
+.vp-doc li {
+  line-height: 1.75;
+}
+
+/* Таблицы: только горизонтальные линии */
+.vp-doc table {
+  border-collapse: collapse;
+}
+
+.vp-doc tr {
+  background: transparent !important;
+}
+
+.vp-doc th,
+.vp-doc td {
+  border: none;
+  border-bottom: 1px solid var(--vp-c-divider);
+}
+
+/* ---------- Навигация ---------- */
+.VPNavBar:not(.home.top) .divider-line,
+.VPNavBar.has-sidebar .divider-line {
+  background-color: var(--vp-c-divider);
+}
+
+.VPSidebarItem.level-0 > .item > .text {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--vp-c-text-3);
+}
+
+/* ---------- Главная ---------- */
+.VPHero .name {
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+
+.VPHero .text {
+  font-weight: 400;
+  color: var(--vp-c-text-2);
+  letter-spacing: -0.02em;
+}
+
+.VPButton {
+  border-radius: 8px !important;
+}
+
+/* Карточки «features» — плоские, с тонкой рамкой */
+.VPFeature {
+  background: transparent !important;
+  border: 1px solid var(--vp-c-border) !important;
+  border-radius: 10px !important;
+  transition: border-color 0.2s;
+}
+
+.VPFeature.link:hover {
+  border-color: var(--vp-c-text-1) !important;
+}
+
+/* ---------- Мобильная вёрстка ---------- */
+@media (max-width: 640px) {
+  .VPHero .name,
+  .VPHero .text {
+    font-size: 30px !important;
+    line-height: 1.2 !important;
+  }
+
+  .vp-doc table {
+    display: block;
+    overflow-x: auto;
+  }
+
+  /* Чтобы кнопка ассистента не закрывала текст подвала */
+  .VPFooter {
+    padding-bottom: 80px !important;
+  }
 }

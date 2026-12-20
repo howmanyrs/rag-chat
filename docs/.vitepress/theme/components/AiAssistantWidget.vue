@@ -540,7 +540,7 @@ onBeforeUnmount(() => {
   border: 1px solid transparent;
   border-radius: 999px;
   background: var(--vp-c-brand-1);
-  color: #ffffff;
+  color: var(--vp-button-brand-text, #ffffff);
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
@@ -778,7 +778,7 @@ onBeforeUnmount(() => {
 
 .rag-msg--user .rag-bubble {
   background: var(--vp-c-brand-1);
-  color: #ffffff;
+  color: var(--vp-button-brand-text, #ffffff);
   border-bottom-right-radius: 4px;
 }
 
@@ -995,7 +995,7 @@ onBeforeUnmount(() => {
   border: none;
   border-radius: 10px;
   background: var(--vp-c-brand-1);
-  color: #ffffff;
+  color: var(--vp-button-brand-text, #ffffff);
   cursor: pointer;
   transition: background-color 0.14s ease, opacity 0.14s ease;
 }
