@@ -9,12 +9,11 @@ export default {
   extends: DefaultTheme,
   Layout: () => {
     return h(DefaultTheme.Layout, null, {
-      // Виджет AI-ассистента — на всех страницах сайта
-      'layout-bottom': () => h(AiAssistantWidget)
+      'layout-bottom': () => h(AiAssistantWidget),
     })
   },
   enhanceApp({ app }) {
     // <DomainGrid /> можно использовать в любом .md (сейчас — на главной)
     app.component('DomainGrid', DomainGrid)
-  }
+  },
 } satisfies Theme

@@ -25,13 +25,14 @@ npm run docs:preview   # раздаёт собранный сайт на http://
 
 ## 4. AI-ассистент (виджет чата)
 
-На каждой странице в правом нижнем углу есть кнопка **«Спросить»** (или `Alt+A` / `Option+A`). Виджет отправляет вопрос на `POST http://localhost:8000/api/chat` (контракт — в [PLAN.md](./PLAN.md), раздел 4) и показывает ответ с карточками источников.
+На каждой странице в правом нижнем углу есть кнопка **«Спросить базу»** (или `Alt+A` / `Option+A`). Виджет отправляет REST-запросы на `POST http://localhost:8000/api/chat` и проверяет статус через `GET /api/stats` (контракт — в [API_CONTRACT.md](./API_CONTRACT.md)).
 
-1. Запустите бэкенд на порту `8000` — сначала `mock-backend/`, потом основной `backend/` (как именно — в их README / `scripts/start_stand.sh`).
+1. Запустите `mock-backend/` (или основной `backend/`) на порту `8000`:
+   ```bash
+   uv run --directory mock-backend uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+   ```
 2. Запустите сайт: `npm run docs:dev` и откройте `http://localhost:5173`.
-3. Нажмите «Спросить» и задайте вопрос.
-
-Если бэкенд не запущен, виджет так и напишет: «Сервер ассистента (localhost:8000) недоступен».
+3. Нажмите «Спросить базу» и задайте вопрос.
 
 **Другой адрес бэкенда** задаётся переменной `VITE_API_URL` (по умолчанию `http://localhost:8000`):
 
@@ -40,14 +41,12 @@ VITE_API_URL=http://192.168.1.10:8000 npm run docs:dev
 VITE_API_URL=http://192.168.1.10:8000 npm run docs:build
 ```
 
-Для сборки адрес «зашивается» в сайт, поэтому после смены `VITE_API_URL` сайт нужно пересобрать.
-
-Код: `docs/.vitepress/theme/components/AiAssistantWidget.vue` (примеры вопросов — массив `EXAMPLES` в начале файла), подключение — слот `layout-bottom` в `docs/.vitepress/theme/index.ts`.
+Код: `docs/.vitepress/theme/components/AiAssistantWidget.vue` (примеры вопросов — массив `EXAMPLE_QUESTIONS`), подключение — слот `layout-bottom` в `docs/.vitepress/theme/index.ts`.
 
 ## 5. Оформление
 
-- Цвета, шрифты, вид меню и таблиц — `docs/.vitepress/theme/custom.css` (тема «монохром + синий акцент», светлая и тёмная).
-- Список разделов на главной — компонент `DomainGrid.vue`. Он строится сам из `sidebar` в `config.mts`, отдельно править его не нужно.
+- Цвета, типографика, меню и таблицы — `docs/.vitepress/theme/custom.css` (тема «монохром + синий акцент», светлая и тёмная).
+- Список разделов на главной — компонент `DomainGrid.vue`. Он строится автоматически из `sidebar` в `docs/.vitepress/config.mts`.
 
 ## 6. Как дальше работать с VitePress
 

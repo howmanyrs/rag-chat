@@ -4,8 +4,6 @@
  * кнопок и активных пунктов меню, чтобы было видно, куда нажимать.
  * Все переменные VitePress: https://vitepress.dev/guide/extending-default-theme
  */
-@import '@fontsource/jetbrains-mono/400.css';
-@import '@fontsource/jetbrains-mono/500.css';
 
 /* ---------- Палитра ---------- */
 :root {
@@ -38,8 +36,8 @@
   --vp-button-alt-border: var(--vp-c-border);
   --vp-button-alt-hover-bg: var(--vp-c-bg-soft);
 
-  /* Шрифты: Inter (идёт с VitePress) + JetBrains Mono для кода */
-  --vp-font-family-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* Шрифты: системный стек без внешних шрифтовых пакетов */
+  --vp-font-family-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 
   /* Блоки заметок — серые, без цветных заливок */
   --vp-custom-block-info-bg: var(--vp-c-bg-soft);
