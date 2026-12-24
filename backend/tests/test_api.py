@@ -7,6 +7,7 @@ import pytest
 from app.config import Settings
 from app.embeddings import DIMENSION
 from app.main import create_app
+from app.schemas import ChatRequest
 from app.vector_store import COLLECTION
 from fastapi.testclient import TestClient
 from openai import OpenAI
@@ -117,6 +118,17 @@ def test_table_row_can_retrieve_the_entire_section(settings, encoder, monkeypatc
         assert len(matches) == 1
         assert matches[0].source.url == "/rag#субд"
         assert matches[0].text == table
+
+
+def test_follow_up_uses_previous_topic_only_for_related_questions():
+    history = [
+        {"role": "user", "content": "Что такое RAG?"},
+        {"role": "assistant", "content": "Это метод поиска."},
+    ]
+    follow_up = ChatRequest(question="Как он работает?", history=history)
+    assert follow_up.search_query() == "Как он работает?\nЧто такое RAG?"
+    unrelated = ChatRequest(question="Какая погода?", history=history)
+    assert unrelated.search_query() == unrelated.question
 
 
 def test_cors_question_validation_and_missing_key(settings, encoder):

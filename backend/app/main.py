@@ -81,7 +81,7 @@ def create_app(settings: Settings) -> FastAPI:
         if index.stats.status == "error" and not index.stats.last_indexed_at:
             raise HTTPException(503, "Индекс статей недоступен. Повторите индексацию.")
         try:
-            matches = index.search(payload.question)
+            matches = index.search(payload.search_query())
         except Exception as exc:
             logger.exception("Ошибка поиска")
             raise HTTPException(503, "Поиск по базе знаний временно недоступен.") from exc

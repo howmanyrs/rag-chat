@@ -1,7 +1,15 @@
+import re
 from datetime import datetime
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, StringConstraints
+
+FOLLOW_UP = re.compile(
+    r"\b(?:он|она|оно|они|его|её|ее|их|него|неё|нее|ним|ними|них|ней|нём|нем|"
+    r"ему|нему|им|ей|этом|этого|подробнее|продолжи|it|its|they|them|their)\b",
+    re.IGNORECASE,
+)
+
 
 class ChatHistoryItem(BaseModel):
     role: Literal["user", "assistant"]
@@ -17,6 +25,14 @@ class ChatRequest(BaseModel):
     @property
     def recent_history(self) -> list[ChatHistoryItem]:
         return self.history[-6:]
+
+    def search_query(self) -> str:
+        # Resolve short follow-ups using the last topic supplied by the user.
+        if FOLLOW_UP.search(self.question):
+            for item in reversed(self.recent_history):
+                if item.role == "user" and not FOLLOW_UP.search(item.content):
+                    return f"{self.question}\n{item.content[:2000]}"
+        return self.question
 
 
 class SourceItem(BaseModel):
