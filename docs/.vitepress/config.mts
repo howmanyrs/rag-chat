@@ -18,13 +18,21 @@ export default defineConfig({
         text: 'Искусственный интеллект и поиск',
         items: [
           { text: 'Поисково-дополненная генерация (RAG)', link: '/ai/rag' },
-          { text: 'Векторные базы данных', link: '/ai/vector-databases' }
+          { text: 'Векторные базы данных', link: '/ai/vector-databases' },
+          { text: 'Большие языковые модели (LLM)', link: '/ai/large-language-models' },
+          { text: 'Эмбеддинги', link: '/ai/embeddings' },
+          { text: 'Чанкинг — разбиение текста', link: '/ai/chunking' },
+          { text: 'Промпты и галлюцинации', link: '/ai/prompts' }
         ]
       },
       {
         text: 'Веб-технологии',
         items: [
-          { text: 'Генераторы статических сайтов', link: '/web/static-site-generators' }
+          { text: 'Генераторы статических сайтов', link: '/web/static-site-generators' },
+          { text: 'Markdown', link: '/web/markdown' },
+          { text: 'Git и совместная работа', link: '/web/git' },
+          { text: 'REST API', link: '/web/rest-api' },
+          { text: 'Vue и компоненты', link: '/web/vue' }
         ]
       }
     ],
