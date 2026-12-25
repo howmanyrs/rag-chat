@@ -1,6 +1,7 @@
 # Node / VitePress
 node_modules/
 docs/.vitepress/dist/
+docs/.vitepress/.build-*/
 docs/.vitepress/cache/
 
 # Python
