@@ -4,7 +4,7 @@
 
 ## 1. Требования
 - Установленный **Node.js 20+** (вместе с `npm`). Проверить: `node -v && npm -v`.
-- Для бэкенда нужны **uv** и **Python 3.11–3.14**. Для генерации ответов нужен [ключ OpenAI API](https://platform.openai.com/api-keys) с доступом к [GPT-6.2 Sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol). Вызовы модели оплачиваются по тарифам API.
+- Для бэкенда нужны **uv** и **Python 3.11–3.14**. Для генерации ответов нужен ключ к **OpenAI API** или другому OpenAI-compatible серверу Chat Completions (например, [OpenRouter](https://openrouter.ai/docs/quickstart)), модель которого умеет возвращать JSON с полями `answer` и `source_ids`. Вызовы внешнего API оплачиваются по тарифам выбранного провайдера; при желании можно подключить локальный совместимый сервер.
 
 ## 2. Запуск сайта локально (режим разработки)
 
@@ -35,7 +35,23 @@ uv sync --directory backend --locked
 cp -n backend/.env.example backend/.env
 ```
 
-Заполните `OPENAI_API_KEY` в `backend/.env` или задайте переменную окружения сервера. Файл исключён из Git. Держите ключ только на сервере. Настройки `VITE_*` попадают в клиентскую сборку.
+Настройте серверные переменные в `backend/.env` (или в переменных окружения процесса бэкенда). Файл `backend/.env` исключён из Git. Храните `OPENAI_API_KEY`, `OPENAI_BASE_URL` и `OPENAI_MODEL` только на сервере — переменные `VITE_*` попадают в клиентскую сборку.
+
+- **Стандартный OpenAI:** оставьте `OPENAI_BASE_URL=` пустым (SDK использует `https://api.openai.com/v1`), задайте ключ в `OPENAI_API_KEY` и оставьте модель по умолчанию `OPENAI_MODEL=gpt-6-luna` (или укажите другую модель OpenAI, поддерживающую Chat Completions).
+- **OpenRouter или другой совместимый провайдер:** задайте три переменные вместе — `OPENAI_BASE_URL=https://openrouter.ai/api/v1`, ключ этого провайдера в `OPENAI_API_KEY` и его имя модели `OPENAI_MODEL=<provider>/<model>` (см. шаблон `backend/.env.example`). URL проверяется как абсолютный `http(s)://...`, префикс пути сохраняется, `/v1` автоматически не дописывается.
+- **Миграция существующего `backend/.env`:** если в файле ранее была указана `OPENAI_MODEL=gpt-6.2-sol`, замените её на модель для Chat Completions (например, `gpt-6-luna` для OpenAI или `<provider>/<model>` для OpenRouter) либо удалите строку, чтобы использовалось значение по умолчанию.
+- **Смена провайдера и перезапуск:** при изменении `OPENAI_BASE_URL` обязательно обновите соответствующие ему `OPENAI_API_KEY` и `OPENAI_MODEL`, после чего перезапустите процесс `uvicorn` (или стенд) — настройки читаются при старте.
+- **Передача данных:** выбранный сервер LLM получает текст вопроса, до шести последних реплик истории (до 2000 символов каждая) и найденные фрагменты статей. Не отправляйте конфиденциальные материалы стороннему провайдеру без разрешения.
+
+Необязательный пример для локальной [Ollama](https://docs.ollama.com/api/openai-compatibility), запущенной на той же машине, что и бэкенд:
+
+```dotenv
+OPENAI_BASE_URL=http://localhost:11434/v1
+OPENAI_MODEL=<имя установленной модели>
+OPENAI_API_KEY=ollama
+```
+
+Значение `OPENAI_API_KEY=ollama` — фиктивное (нужно клиенту OpenAI SDK, чтобы включить режим генерации). Выбранная локальная модель должна поддерживать Chat Completions с ролями `system`/`user` и возвращать строго JSON вида `{"answer":"…","source_ids":[1]}` (или `{"answer":"","source_ids":[]}`).
 
 ```bash
 uv run --directory backend --locked uvicorn app.main:app --host 127.0.0.1 --port 8000
@@ -52,9 +68,9 @@ curl -sS http://localhost:8000/api/chat -H 'Content-Type: application/json' \
   -d '{"question":"Как работает чанкинг в RAG?"}'
 ```
 
-У основного сервиса в статистике `backend` равен `rag`. Без ключа доступны индексация и поиск. Запрос, для которого нужна генерация, вернёт HTTP 503 с подсказкой. Для разработки интерфейса с тестовыми ответами на этом же порту можно запустить `uv run --directory mock-backend uvicorn main:app --port 8000`.
+У основного сервиса в статистике `backend` равен `rag`. В режиме без `OPENAI_API_KEY` сервис запускается и сохраняет работу `/api/stats`, `/api/reindex` и поиска: вопросы без подходящих статей вернут `has_context: false`, а запрос с найденными фрагментами, требующий генерации, вернёт HTTP 503 с подсказкой про `OPENAI_API_KEY`. Для разработки интерфейса с тестовыми ответами на этом же порту можно запустить `uv run --directory mock-backend uvicorn main:app --port 8000`.
 
-Для проверки API и переиндексации выполните `uv run --directory backend --locked pytest -q`. Тесты работают с временным Qdrant и имитацией API OpenAI, загрузка весов и ключ для них не нужны.
+Для проверки API, настроек и переиндексации выполните `uv run --directory backend --locked pytest -q`. Тесты работают с временным Qdrant и подменой HTTP-транспорта OpenAI-compatible Chat Completions API (`httpx2.MockTransport`), загрузка весов и ключ для них не нужны.
 
 Если порт `8000` занят, запустите API на свободном порту и передайте его адрес виджету. Команды для бэкенда и сайта выполняются в двух терминалах.
 
