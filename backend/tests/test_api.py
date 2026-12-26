@@ -1,4 +1,5 @@
 import json
+import os
 import re
 from concurrent.futures import ThreadPoolExecutor
 
@@ -6,12 +7,68 @@ import httpx2
 import pytest
 from app.config import Settings
 from app.embeddings import DIMENSION
-from app.main import create_app
 from app.schemas import ChatRequest
 from app.vector_store import COLLECTION
 from fastapi.testclient import TestClient
 from openai import OpenAI
-from pydantic import SecretStr
+from pydantic import SecretStr, ValidationError
+
+OPENAI_ENV = ("OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_MODEL")
+
+
+@pytest.fixture(autouse=True)
+def isolate_settings(monkeypatch):
+    monkeypatch.setitem(Settings.model_config, "env_file", None)
+    for name in OPENAI_ENV:
+        monkeypatch.delenv(name, raising=False)
+
+
+@pytest.fixture
+def openai_env_file(tmp_path):
+    path = tmp_path / ".env"
+    path.write_text(
+        "OPENAI_API_KEY=file-key\n"
+        "OPENAI_BASE_URL=https://openrouter.ai/api/v1\n"
+        "OPENAI_MODEL=provider/model\n",
+        encoding="utf-8",
+    )
+    return path
+
+
+def test_settings_read_env_file_without_export(openai_env_file):
+    settings = Settings(_env_file=openai_env_file)
+    assert isinstance(settings.openai_api_key, SecretStr)
+    assert settings.openai_api_key.get_secret_value() == "file-key"
+    assert str(settings.openai_base_url) == "https://openrouter.ai/api/v1"
+    assert settings.openai_model == "provider/model"
+    assert all(name not in os.environ for name in OPENAI_ENV)
+
+
+def test_settings_environment_overrides_file(openai_env_file, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "process-key")
+    monkeypatch.setenv("OPENAI_BASE_URL", "http://localhost:8080/custom/api/")
+    monkeypatch.setenv("OPENAI_MODEL", "local-model")
+    settings = Settings(_env_file=openai_env_file)
+    assert settings.openai_api_key.get_secret_value() == "process-key"
+    assert str(settings.openai_base_url) == "http://localhost:8080/custom/api/"
+    assert settings.openai_model == "local-model"
+
+
+def test_settings_default_and_empty_base_url(tmp_path, monkeypatch):
+    assert Settings().openai_base_url is None
+    path = tmp_path / ".env"
+    path.write_text("OPENAI_BASE_URL=\n", encoding="utf-8")
+    assert Settings(_env_file=path).openai_base_url is None
+    monkeypatch.setenv("OPENAI_BASE_URL", "")
+    assert Settings().openai_base_url is None
+
+
+@pytest.mark.parametrize("url", ["/api/v1", "ftp://example.org", "https://", "http:/host"])
+def test_settings_reject_invalid_base_url(monkeypatch, url):
+    monkeypatch.setenv("OPENAI_BASE_URL", url)
+    with pytest.raises(ValidationError) as exc:
+        Settings()
+    assert exc.value.errors()[0]["loc"] == ("openai_base_url",)
 
 
 class FakeEncoder:
@@ -32,28 +89,32 @@ class FakeEncoder:
 
 
 @pytest.fixture
-def settings(tmp_path, monkeypatch):
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+def settings(tmp_path):
     docs = tmp_path / "docs"
     docs.mkdir()
     (docs / "rag.md").write_text("# Поиск\n## Индексация\nДанные о RAG.", encoding="utf-8")
     return Settings(
-        _env_file=None,
         docs_dir=docs,
         qdrant_path=tmp_path / "db",
         score_threshold=0.8,
-        openai_model="gpt-6.2-sol",
     )
 
 
 @pytest.fixture
-def encoder(monkeypatch):
-    instance = FakeEncoder()
-    monkeypatch.setattr("app.main.Embeddings", lambda cache: instance)
-    return instance
+def encoder():
+    return FakeEncoder()
 
 
-def test_incremental_reindex_restart_and_delete(settings, encoder):
+@pytest.fixture
+def create_app(monkeypatch, encoder):
+    # app.main constructs Settings() at import time, after isolate_settings runs.
+    from app import main
+
+    monkeypatch.setattr(main, "Embeddings", lambda cache: encoder)
+    return main.create_app
+
+
+def test_incremental_reindex_restart_and_delete(settings, encoder, create_app):
     with TestClient(create_app(settings)) as client:
         stats = client.get("/api/stats").json()
         assert stats["backend"] == "rag" and stats["status"] == "ok"
@@ -86,7 +147,7 @@ def test_incremental_reindex_restart_and_delete(settings, encoder):
         assert client.post("/api/chat", json={"question": "RAG"}).json()["has_context"] is False
 
 
-def test_failed_reindex_keeps_previous_revision_until_retry(settings, encoder):
+def test_failed_reindex_keeps_previous_revision_until_retry(settings, create_app):
     with TestClient(create_app(settings)) as client:
         index = client.app.state.index
         (settings.docs_dir / "rag.md").write_text("# RAG\nНовая версия.", encoding="utf-8")
@@ -101,7 +162,7 @@ def test_failed_reindex_keeps_previous_revision_until_retry(settings, encoder):
         assert [hit.text for hit in index.search("RAG")] == ["Новая версия."]
 
 
-def test_table_row_can_retrieve_the_entire_section(settings, encoder, monkeypatch):
+def test_table_row_can_retrieve_the_entire_section(settings, encoder, create_app, monkeypatch):
     table = (
         "| Система | Лицензия |\n| --- | --- |\n| Qdrant | Apache 2.0 |\n| Milvus | Apache 2.0 |"
     )
@@ -131,7 +192,7 @@ def test_follow_up_uses_previous_topic_only_for_related_questions():
     assert unrelated.search_query() == unrelated.question
 
 
-def test_cors_question_validation_and_missing_key(settings, encoder):
+def test_cors_question_validation_and_missing_key(settings, create_app):
     with TestClient(create_app(settings)) as client:
         for host in ("localhost", "127.0.0.1"):
             for port in (5173, 8080):
@@ -159,46 +220,49 @@ def test_cors_question_validation_and_missing_key(settings, encoder):
         assert response.status_code == 503 and "OPENAI_API_KEY" in response.json()["detail"]
 
 
-def test_sol_responses_api_and_grounded_sources(settings, encoder, monkeypatch):
+def chat_completion_response(content, *, model="gpt-4.1-mini", finish_reason="stop"):
+    return httpx2.Response(
+        200,
+        json={
+            "id": "chatcmpl_test",
+            "object": "chat.completion",
+            "created": 1,
+            "model": model,
+            "choices": [
+                {
+                    "index": 0,
+                    "finish_reason": finish_reason,
+                    "message": {
+                        "role": "assistant",
+                        "content": content,
+                    },
+                }
+            ],
+        },
+    )
+
+
+def test_chat_completions_api_and_grounded_sources(settings, create_app, monkeypatch):
     calls = []
     answer = {"answer": "Данные о RAG.", "source_ids": [1, 1]}
 
     def respond(request):
-        assert request.url.path == "/v1/responses"
+        assert request.method == "POST"
+        assert str(request.url) == "https://api.openai.com/v1/chat/completions"
+        assert request.headers["authorization"] == "Bearer test-key"
         calls.append(json.loads(request.content))
         if len(calls) == 4:
             return httpx2.Response(429, json={"error": {"message": "provider details"}})
-        return httpx2.Response(
-            200,
-            json={
-                "id": "resp_test",
-                "object": "response",
-                "model": "gpt-6.2-sol",
-                "status": "completed",
-                "created_at": 1,
-                "output": [
-                    {
-                        "id": "msg_test",
-                        "type": "message",
-                        "role": "assistant",
-                        "status": "completed",
-                        "content": [
-                            {"type": "output_text", "annotations": [], "text": json.dumps(answer)}
-                        ],
-                    }
-                ],
-            },
-        )
+        return chat_completion_response(json.dumps(answer, ensure_ascii=False))
 
     def openai_client(**kwargs):
+        kwargs["max_retries"] = 0
         return OpenAI(
-            api_key=kwargs["api_key"],
-            max_retries=0,
+            **kwargs,
             http_client=httpx2.Client(transport=httpx2.MockTransport(respond)),
         )
 
     monkeypatch.setattr("app.main.OpenAI", openai_client)
-    monkeypatch.delenv("OPENAI_BASE_URL", raising=False)
     settings = settings.model_copy(update={"openai_api_key": SecretStr("test-key")})
     with TestClient(create_app(settings)) as client:
         out_of_scope = client.post("/api/chat", json={"question": "Погода?"}).json()
@@ -215,13 +279,65 @@ def test_sol_responses_api_and_grounded_sources(settings, encoder, monkeypatch):
             ],
         }
         call = calls[0]
-        assert call["model"] == "gpt-6.2-sol" and call["store"] is False
-        assert call["text"]["format"]["type"] == "json_schema"
-        data = json.loads(call["input"])
+        assert call["model"] == "gpt-4.1-mini"
+        assert not {"reasoning", "store", "max_output_tokens", "response_format"} & call.keys()
+        assert [message["role"] for message in call["messages"]] == ["system", "user"]
+        assert '"answer"' in call["messages"][0]["content"]
+        assert '"source_ids"' in call["messages"][0]["content"]
+        data = json.loads(call["messages"][1]["content"])
         assert data["history"] == history and data["question"] == "А RAG?"
-        assert data["sources"][0]["text"] == "Данные о RAG."
+        assert data["sources"][0]["id"] == 1 and data["sources"][0]["text"] == "Данные о RAG."
         for ids in ([], [0]):
             answer["source_ids"] = ids
             assert client.post("/api/chat", json=payload).json() == out_of_scope
         error = client.post("/api/chat", json=payload)
         assert error.status_code == 503 and "provider details" not in error.text
+
+
+def test_chat_completions_uses_openrouter_base_url_from_env_file(
+    tmp_path, openai_env_file, create_app, monkeypatch
+):
+    assert "OPENAI_BASE_URL" not in os.environ
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    (docs / "rag.md").write_text("# Поиск\n## Индексация\nДанные о RAG.", encoding="utf-8")
+    calls = []
+
+    def respond(request):
+        assert request.method == "POST"
+        assert str(request.url) == "https://openrouter.ai/api/v1/chat/completions"
+        assert request.headers["authorization"] == "Bearer file-key"
+        body = json.loads(request.content)
+        calls.append(body)
+        return chat_completion_response(
+            json.dumps({"answer": "Ответ через OpenRouter.", "source_ids": [1]}, ensure_ascii=False),
+            model=body["model"],
+        )
+
+    def openai_client(**kwargs):
+        kwargs["max_retries"] = 0
+        return OpenAI(
+            **kwargs,
+            http_client=httpx2.Client(transport=httpx2.MockTransport(respond)),
+        )
+
+    monkeypatch.setattr("app.main.OpenAI", openai_client)
+    file_settings = Settings(
+        _env_file=openai_env_file,
+        docs_dir=docs,
+        qdrant_path=tmp_path / "db",
+        score_threshold=0.8,
+    )
+    with TestClient(create_app(file_settings)) as client:
+        response = client.post("/api/chat", json={"question": "RAG"})
+        assert response.status_code == 200
+        assert response.json() == {
+            "answer": "Ответ через OpenRouter.",
+            "has_context": True,
+            "sources": [
+                {"title": "Поиск", "section": "Индексация", "url": "/rag#индексация", "score": 1.0}
+            ],
+        }
+    assert len(calls) == 1
+    assert calls[0]["model"] == "provider/model"
+    assert [message["role"] for message in calls[0]["messages"]] == ["system", "user"]
