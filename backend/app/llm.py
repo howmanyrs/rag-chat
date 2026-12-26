@@ -2,7 +2,7 @@ import json
 import logging
 
 from openai import OpenAI, OpenAIError
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from .schemas import ChatRequest, ChatResponse
 from .vector_store import Match
@@ -16,8 +16,9 @@ INSTRUCTIONS = """
 Дай краткий, конкретный ответ на языке вопроса. Сохраняй числа, единицы и условия из статей.
 Допустим простой Markdown. Ссылки и номера источников в текст не добавляй.
 В source_ids перечисли только номера фрагментов, которые прямо подтверждают ответ.
-Если информации для ответа недостаточно, верни пустую строку в answer и пустой source_ids.
-"""
+Верни только JSON без пояснений и разметки вида {"answer":"…","source_ids":[1]}.
+Если информации для ответа недостаточно, верни {"answer":"","source_ids":[]}.
+""".strip()
 
 
 class GroundedAnswer(BaseModel):
@@ -44,7 +45,7 @@ def generate(
         return no_context()
     if client is None:
         raise GenerationError(
-            "Для ответов Sol задайте OPENAI_API_KEY в backend/.env и перезапустите сервис."
+            "Для генерации ответов задайте OPENAI_API_KEY в backend/.env и перезапустите сервис."
         )
 
     data = {
@@ -63,28 +64,46 @@ def generate(
         ],
     }
     try:
-        response = client.responses.parse(
+        response = client.chat.completions.create(
             model=model,
-            instructions=INSTRUCTIONS,
-            input=json.dumps(data, ensure_ascii=False),
-            text_format=GroundedAnswer,
-            reasoning={"effort": "low"},
-            max_output_tokens=2048,
-            store=False,
+            messages=[
+                {"role": "system", "content": INSTRUCTIONS},
+                {"role": "user", "content": json.dumps(data, ensure_ascii=False)},
+            ],
         )
     except (OpenAIError, ValueError) as exc:
-        logger.warning("Ошибка OpenAI: %s", type(exc).__name__)
+        logger.warning("Ошибка сервиса генерации: %s", type(exc).__name__)
         raise GenerationError(
             "Сервис генерации ответа недоступен. Повторите запрос позже."
         ) from exc
 
-    result = response.output_parsed
-    if response.status != "completed" or result is None:
+    choices = getattr(response, "choices", None)
+    if not choices:
+        raise GenerationError("Модель не вернула ответ. Попробуйте переформулировать вопрос.")
+
+    choice = choices[0]
+    message = getattr(choice, "message", None)
+    if (
+        choice.finish_reason != "stop"
+        or message is None
+        or getattr(message, "refusal", None)
+        or not isinstance(message.content, str)
+        or not message.content.strip()
+    ):
         raise GenerationError("Модель не завершила ответ. Попробуйте переформулировать вопрос.")
+
+    try:
+        result = GroundedAnswer.model_validate_json(message.content, strict=True)
+    except ValidationError as exc:
+        logger.warning("Некорректный формат ответа модели: %s", type(exc).__name__)
+        raise GenerationError(
+            "Сервис генерации вернул некорректный ответ. Попробуйте переформулировать вопрос."
+        ) from exc
+
     if not result.source_ids or not result.answer.strip():
         return no_context()
 
-    # Resolve citations only against the passages actually supplied to Sol.
+    # Resolve citations only against the passages actually supplied to the model.
     sources = {}
     for source_id in result.source_ids:
         if not 1 <= source_id <= len(matches):

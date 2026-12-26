@@ -38,12 +38,17 @@ def create_app(settings: Settings) -> FastAPI:
                 app.state.openai = stack.enter_context(
                     OpenAI(
                         api_key=settings.openai_api_key.get_secret_value(),
+                        base_url=(
+                            str(settings.openai_base_url)
+                            if settings.openai_base_url is not None
+                            else None
+                        ),
                         timeout=45,
                         max_retries=1,
                     )
                 )
             else:
-                logger.warning("Для генерации ответов Sol нужен OPENAI_API_KEY в backend/.env")
+                logger.warning("Для генерации ответов нужен OPENAI_API_KEY в backend/.env")
             yield
 
     app = FastAPI(title="База знаний — RAG", lifespan=lifespan)

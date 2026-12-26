@@ -1,7 +1,7 @@
 # План работ: Контрибьютор 2 — RAG-пайплайн, Локальная Векторная БД & Backend API
 
 **Роль:** AI / RAG Backend Lead + соавтор контента (6 статей).
-**Стек:** Python 3.11–3.14 (`uv`), FastAPI, локальный Qdrant (`qdrant-client`), `fastembed` (`intfloat/multilingual-e5-small`), OpenAI Responses API (запланировано расширение до универсального OpenAI-compatible API: OpenRouter / бесплатные провайдеры / локальная Ollama).
+**Стек:** Python 3.11–3.14 (`uv`), FastAPI, локальный Qdrant (`qdrant-client`), `fastembed` (`intfloat/multilingual-e5-small`), универсальный OpenAI-compatible Chat Completions API (OpenAI / OpenRouter / другие совместимые серверы, опционально локальная Ollama).
 **Связанный общий план:** [../PLAN.md](../PLAN.md)
 
 ---
@@ -28,7 +28,7 @@
 - [ ] Согласовать с командой домен и структуру разделов `docs/` (22 статьи).
 - [ ] Выбрать и настроить связку бесплатных/универсальных моделей:
   - [x] **Эмбеддинги (локально):** `intfloat/multilingual-e5-small` через `fastembed` (ONNX на CPU, префиксы `passage: ` и `query: `, кэш в `backend/.cache/fastembed/`).
-  - [ ] **LLM:** адаптер с универсальным OpenAI-compatible API через `.env` (OpenRouter / бесплатные API / локальная Ollama). *Сейчас в `backend/app/llm.py` подключён OpenAI Responses API (`gpt-6.2-sol`); перенос на универсальный клиент в работе.*
+  - [x] **LLM:** адаптер универсального OpenAI-compatible Chat Completions API через `backend/.env` (`OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL` в `backend/app/llm.py` и `backend/app/config.py`; проверено автотестами через `httpx2.MockTransport` для OpenAI, OpenRouter, произвольного прокси и локального URL, а также живым тестом на OpenRouter с `deepseek/deepseek-v4.1-flash`). *(Выбор и проверка финальной бесплатной/универсальной конфигурации на итоговом стенде остаются открытыми в [../PLAN.md](../PLAN.md).)*
 
 ### День 2: Парсер Markdown, чанкинг с URL-метаданными и локальный Qdrant
 - [x] Реализовать `parser.py` (и тесты `tests/test_parser.py`):
