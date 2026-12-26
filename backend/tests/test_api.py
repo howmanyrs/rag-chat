@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import re
 from concurrent.futures import ThreadPoolExecutor
@@ -7,11 +8,12 @@ import httpx2
 import pytest
 from app.config import Settings
 from app.embeddings import DIMENSION
+from app.llm import no_context
 from app.schemas import ChatRequest
 from app.vector_store import COLLECTION
 from fastapi.testclient import TestClient
 from openai import OpenAI
-from pydantic import SecretStr, ValidationError
+from pydantic import AnyHttpUrl, SecretStr, ValidationError
 
 OPENAI_ENV = ("OPENAI_API_KEY", "OPENAI_BASE_URL", "OPENAI_MODEL")
 
@@ -220,7 +222,12 @@ def test_cors_question_validation_and_missing_key(settings, create_app):
         assert response.status_code == 503 and "OPENAI_API_KEY" in response.json()["detail"]
 
 
-def chat_completion_response(content, *, model="gpt-6-luna", finish_reason="stop"):
+def chat_completion_response(
+    content, *, model="gpt-6-luna", finish_reason="stop", refusal=None
+):
+    message = {"role": "assistant", "content": content}
+    if refusal is not None:
+        message["refusal"] = refusal
     return httpx2.Response(
         200,
         json={
@@ -232,29 +239,14 @@ def chat_completion_response(content, *, model="gpt-6-luna", finish_reason="stop
                 {
                     "index": 0,
                     "finish_reason": finish_reason,
-                    "message": {
-                        "role": "assistant",
-                        "content": content,
-                    },
+                    "message": message,
                 }
             ],
         },
     )
 
 
-def test_chat_completions_api_and_grounded_sources(settings, create_app, monkeypatch):
-    calls = []
-    answer = {"answer": "Данные о RAG.", "source_ids": [1, 1]}
-
-    def respond(request):
-        assert request.method == "POST"
-        assert str(request.url) == "https://api.openai.com/v1/chat/completions"
-        assert request.headers["authorization"] == "Bearer test-key"
-        calls.append(json.loads(request.content))
-        if len(calls) == 4:
-            return httpx2.Response(429, json={"error": {"message": "provider details"}})
-        return chat_completion_response(json.dumps(answer, ensure_ascii=False))
-
+def mock_openai_transport(monkeypatch, respond):
     def openai_client(**kwargs):
         kwargs["max_retries"] = 0
         return OpenAI(
@@ -263,14 +255,30 @@ def test_chat_completions_api_and_grounded_sources(settings, create_app, monkeyp
         )
 
     monkeypatch.setattr("app.main.OpenAI", openai_client)
+
+
+def test_chat_completions_api_and_grounded_sources(settings, create_app, monkeypatch):
+    calls = []
+
+    def respond(request):
+        assert request.method == "POST"
+        assert str(request.url) == "https://api.openai.com/v1/chat/completions"
+        assert request.headers["authorization"] == "Bearer test-key"
+        calls.append(json.loads(request.content))
+        return chat_completion_response(
+            json.dumps({"answer": "Данные о RAG.", "source_ids": [1, 1]}, ensure_ascii=False)
+        )
+
+    mock_openai_transport(monkeypatch, respond)
     settings = settings.model_copy(update={"openai_api_key": SecretStr("test-key")})
     with TestClient(create_app(settings)) as client:
         out_of_scope = client.post("/api/chat", json={"question": "Погода?"}).json()
-        assert out_of_scope["sources"] == [] and not out_of_scope["has_context"]
+        assert out_of_scope == no_context().model_dump()
         assert not calls
         history = [{"role": "user", "content": "Как устроен поиск?"}]
         payload = {"question": "  А RAG? ", "history": history}
         response = client.post("/api/chat", json=payload)
+        assert response.status_code == 200
         assert response.json() == {
             "answer": "Данные о RAG.",
             "has_context": True,
@@ -278,6 +286,7 @@ def test_chat_completions_api_and_grounded_sources(settings, create_app, monkeyp
                 {"title": "Поиск", "section": "Индексация", "url": "/rag#индексация", "score": 1.0}
             ],
         }
+        assert len(calls) == 1
         call = calls[0]
         assert call["model"] == "gpt-6-luna"
         assert not {"reasoning", "store", "max_output_tokens", "response_format"} & call.keys()
@@ -287,11 +296,6 @@ def test_chat_completions_api_and_grounded_sources(settings, create_app, monkeyp
         data = json.loads(call["messages"][1]["content"])
         assert data["history"] == history and data["question"] == "А RAG?"
         assert data["sources"][0]["id"] == 1 and data["sources"][0]["text"] == "Данные о RAG."
-        for ids in ([], [0]):
-            answer["source_ids"] = ids
-            assert client.post("/api/chat", json=payload).json() == out_of_scope
-        error = client.post("/api/chat", json=payload)
-        assert error.status_code == 503 and "provider details" not in error.text
 
 
 def test_chat_completions_uses_openrouter_base_url_from_env_file(
@@ -314,14 +318,7 @@ def test_chat_completions_uses_openrouter_base_url_from_env_file(
             model=body["model"],
         )
 
-    def openai_client(**kwargs):
-        kwargs["max_retries"] = 0
-        return OpenAI(
-            **kwargs,
-            http_client=httpx2.Client(transport=httpx2.MockTransport(respond)),
-        )
-
-    monkeypatch.setattr("app.main.OpenAI", openai_client)
+    mock_openai_transport(monkeypatch, respond)
     file_settings = Settings(
         _env_file=openai_env_file,
         docs_dir=docs,
@@ -341,3 +338,322 @@ def test_chat_completions_uses_openrouter_base_url_from_env_file(
     assert len(calls) == 1
     assert calls[0]["model"] == "provider/model"
     assert [message["role"] for message in calls[0]["messages"]] == ["system", "user"]
+
+
+@pytest.mark.parametrize(
+    ("base_url", "expected_url"),
+    [
+        (
+            "https://proxy.example.com/custom/api/v1",
+            "https://proxy.example.com/custom/api/v1/chat/completions",
+        ),
+        (
+            "https://proxy.example.com/custom/api/v1/",
+            "https://proxy.example.com/custom/api/v1/chat/completions",
+        ),
+        (
+            "http://localhost:11434/v1",
+            "http://localhost:11434/v1/chat/completions",
+        ),
+        (
+            "http://localhost:11434/v1/",
+            "http://localhost:11434/v1/chat/completions",
+        ),
+    ],
+)
+def test_custom_base_url_preserves_path_prefix_and_model(
+    settings, create_app, monkeypatch, base_url, expected_url
+):
+    model_name = "org/custom-model:free"
+    seen = []
+
+    def respond(request):
+        assert request.method == "POST"
+        assert str(request.url) == expected_url
+        assert request.headers["authorization"] == "Bearer custom-key"
+        body = json.loads(request.content)
+        seen.append(body)
+        return chat_completion_response(
+            json.dumps({"answer": "Ответ с прокси.", "source_ids": [1]}, ensure_ascii=False),
+            model=body["model"],
+        )
+
+    mock_openai_transport(monkeypatch, respond)
+    custom_settings = settings.model_copy(
+        update={
+            "openai_api_key": SecretStr("custom-key"),
+            "openai_base_url": AnyHttpUrl(base_url),
+            "openai_model": model_name,
+        }
+    )
+    with TestClient(create_app(custom_settings)) as client:
+        response = client.post("/api/chat", json={"question": "RAG"})
+        assert response.status_code == 200
+        assert response.json()["has_context"] is True
+    assert len(seen) == 1
+    assert seen[0]["model"] == model_name
+
+
+def test_no_matching_articles_skips_llm_with_and_without_key(settings, create_app, monkeypatch):
+    calls = []
+
+    def respond(request):
+        calls.append(request)
+        return chat_completion_response('{"answer":"unexpected","source_ids":[1]}')
+
+    mock_openai_transport(monkeypatch, respond)
+    with_key = settings.model_copy(update={"openai_api_key": SecretStr("test-key")})
+    for current in (settings, with_key):
+        with TestClient(create_app(current)) as client:
+            response = client.post("/api/chat", json={"question": "Погода сегодня?"})
+            assert response.status_code == 200
+            assert response.json() == no_context().model_dump()
+    assert calls == []
+
+
+def test_missing_key_allows_stats_and_reindex_but_returns_503_on_match(settings, create_app):
+    with TestClient(create_app(settings)) as client:
+        stats = client.get("/api/stats")
+        assert stats.status_code == 200
+        assert stats.json()["status"] == "ok"
+        assert stats.json()["backend"] == "rag"
+
+        reindex = client.post("/api/reindex")
+        assert reindex.status_code == 200
+        assert reindex.json()["status"] == "ok"
+
+        chat = client.post("/api/chat", json={"question": "RAG"})
+        assert chat.status_code == 503
+        assert "OPENAI_API_KEY" in chat.json()["detail"]
+
+
+def test_multiple_passages_deduplicate_urls_in_order_and_limit_history(
+    tmp_path, create_app, monkeypatch
+):
+    docs = tmp_path / "docs"
+    docs.mkdir()
+    long_section = " ".join(f"RAG_{i}" for i in range(450))
+    (docs / "rag.md").write_text(
+        f"# Поиск\n## Индексация\n{long_section}\n## Архитектура\nRAG архитектура.",
+        encoding="utf-8",
+    )
+    (docs / "guide.md").write_text(
+        "# Руководство\n## Практика\nRAG практика.",
+        encoding="utf-8",
+    )
+    captured = []
+
+    def respond(request):
+        body = json.loads(request.content)
+        data = json.loads(body["messages"][1]["content"])
+        captured.append(data)
+        index_ids = [item["id"] for item in data["sources"] if item["section"] == "Индексация"]
+        guide_ids = [item["id"] for item in data["sources"] if item["section"] == "Практика"]
+        assert len(index_ids) == 2
+        assert len(guide_ids) == 1
+        answer_payload = {
+            "answer": "  Сводный ответ по RAG.  ",
+            "source_ids": [guide_ids[0], index_ids[0], index_ids[1], guide_ids[0]],
+        }
+        return chat_completion_response(json.dumps(answer_payload, ensure_ascii=False))
+
+    mock_openai_transport(monkeypatch, respond)
+    app_settings = Settings(
+        docs_dir=docs,
+        qdrant_path=tmp_path / "db",
+        score_threshold=0.8,
+        openai_api_key=SecretStr("test-key"),
+    )
+    long_message = "а" * 2500
+    history = [
+        {"role": "user", "content": "Старый вопрос 1"},
+        {"role": "assistant", "content": "Старый ответ 1"},
+        {"role": "user", "content": "Вопрос 2"},
+        {"role": "assistant", "content": long_message},
+        {"role": "user", "content": "Вопрос 3"},
+        {"role": "assistant", "content": "Ответ 3"},
+        {"role": "user", "content": "Вопрос 4"},
+        {"role": "assistant", "content": "Ответ 4"},
+    ]
+    with TestClient(create_app(app_settings)) as client:
+        response = client.post("/api/chat", json={"question": "RAG", "history": history})
+        assert response.status_code == 200
+        body = response.json()
+        assert body["has_context"] is True
+        assert body["answer"] == "Сводный ответ по RAG."
+        assert [source["url"] for source in body["sources"]] == [
+            "/guide#практика",
+            "/rag#индексация",
+        ]
+    assert len(captured) == 1
+    sent_history = captured[0]["history"]
+    assert len(sent_history) == 6
+    assert sent_history[0] == {"role": "user", "content": "Вопрос 2"}
+    assert sent_history[1] == {"role": "assistant", "content": "а" * 2000}
+    assert sent_history[-1] == {"role": "assistant", "content": "Ответ 4"}
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {"answer": "   \n\t ", "source_ids": [1]},
+        {"answer": "Данные о RAG.", "source_ids": []},
+        {"answer": "Данные о RAG.", "source_ids": [0]},
+        {"answer": "Данные о RAG.", "source_ids": [-1]},
+        {"answer": "Данные о RAG.", "source_ids": [2]},
+        {"answer": "Данные о RAG.", "source_ids": [1, 2]},
+        {"answer": "Данные о RAG.", "source_ids": [1, 0]},
+        {"answer": "Данные о RAG.", "source_ids": [1, -1]},
+    ],
+)
+def test_ungrounded_or_out_of_range_citations_return_no_context(
+    settings, create_app, monkeypatch, payload
+):
+    def respond(request):
+        return chat_completion_response(json.dumps(payload, ensure_ascii=False))
+
+    mock_openai_transport(monkeypatch, respond)
+    with_key = settings.model_copy(update={"openai_api_key": SecretStr("test-key")})
+    with TestClient(create_app(with_key)) as client:
+        response = client.post("/api/chat", json={"question": "RAG"})
+        assert response.status_code == 200
+        assert response.json() == no_context().model_dump()
+
+
+@pytest.mark.parametrize(
+    "make_response",
+    [
+        pytest.param(
+            lambda: httpx2.Response(
+                200,
+                json={
+                    "id": "chatcmpl_test",
+                    "object": "chat.completion",
+                    "created": 1,
+                    "model": "gpt-6-luna",
+                    "choices": [],
+                },
+            ),
+            id="empty-choices",
+        ),
+        pytest.param(
+            lambda: httpx2.Response(
+                200,
+                json={
+                    "id": "chatcmpl_test",
+                    "object": "chat.completion",
+                    "created": 1,
+                    "model": "gpt-6-luna",
+                },
+            ),
+            id="missing-choices",
+        ),
+        pytest.param(lambda: chat_completion_response(""), id="empty-content"),
+        pytest.param(lambda: chat_completion_response("   \n "), id="whitespace-content"),
+        pytest.param(lambda: chat_completion_response(None), id="null-content"),
+        pytest.param(
+            lambda: chat_completion_response(
+                '{"answer":"Данные о RAG.","source_ids":[1]}',
+                finish_reason="length",
+            ),
+            id="finish-reason-length",
+        ),
+        pytest.param(
+            lambda: chat_completion_response(None, refusal="Отказ модели"),
+            id="refusal-null-content",
+        ),
+        pytest.param(
+            lambda: chat_completion_response(
+                '{"answer":"Данные о RAG.","source_ids":[1]}',
+                refusal="Отказ модели",
+            ),
+            id="refusal-with-content",
+        ),
+        pytest.param(
+            lambda: chat_completion_response("Обычный текст вместо JSON"),
+            id="invalid-json",
+        ),
+        pytest.param(
+            lambda: chat_completion_response('```json\n{"answer":"RAG","source_ids":[1]}\n```'),
+            id="markdown-fenced-json",
+        ),
+        pytest.param(
+            lambda: chat_completion_response('{"answer":"Данные о RAG."}'),
+            id="missing-source-ids",
+        ),
+        pytest.param(
+            lambda: chat_completion_response('{"source_ids":[1]}'),
+            id="missing-answer",
+        ),
+        pytest.param(
+            lambda: chat_completion_response('{"answer":"Данные о RAG.","source_ids":["1"]}'),
+            id="string-source-id",
+        ),
+        pytest.param(
+            lambda: chat_completion_response('{"answer":"Данные о RAG.","source_ids":[true]}'),
+            id="bool-source-id",
+        ),
+    ],
+)
+def test_invalid_completion_payloads_return_503(settings, create_app, monkeypatch, make_response):
+    mock_openai_transport(monkeypatch, lambda request: make_response())
+    with_key = settings.model_copy(update={"openai_api_key": SecretStr("test-key")})
+    with TestClient(create_app(with_key)) as client:
+        response = client.post("/api/chat", json={"question": "RAG"})
+        assert response.status_code == 503
+        detail = response.json()["detail"]
+        assert isinstance(detail, str) and detail.strip()
+
+
+@pytest.mark.parametrize(
+    "make_failure",
+    [
+        pytest.param(
+            lambda key, msg: httpx2.Response(
+                401, json={"error": {"message": f"Unauthorized {key}: {msg}"}}
+            ),
+            id="http-401",
+        ),
+        pytest.param(
+            lambda key, msg: httpx2.Response(
+                429, json={"error": {"message": f"Rate limit {key}: {msg}"}}
+            ),
+            id="http-429",
+        ),
+        pytest.param(
+            lambda key, msg: httpx2.Response(
+                500, json={"error": {"message": f"Upstream {key}: {msg}"}}
+            ),
+            id="http-500",
+        ),
+        pytest.param(
+            lambda key, msg: httpx2.Response(502, text=f"Bad gateway {key}: {msg}"),
+            id="http-502",
+        ),
+        pytest.param(
+            lambda key, msg: (_ for _ in ()).throw(
+                httpx2.ReadTimeout(f"Timed out with {key}: {msg}")
+            ),
+            id="timeout",
+        ),
+    ],
+)
+def test_provider_errors_return_503_without_leaking_key_or_raw_message(
+    settings, create_app, monkeypatch, caplog, make_failure
+):
+    secret_key = "sk-super-secret-leak-check-key"
+    raw_message = "raw-provider-internal-error-details"
+
+    mock_openai_transport(monkeypatch, lambda request: make_failure(secret_key, raw_message))
+    with_key = settings.model_copy(update={"openai_api_key": SecretStr(secret_key)})
+    with caplog.at_level(logging.INFO):
+        with TestClient(create_app(with_key)) as client:
+            response = client.post("/api/chat", json={"question": "RAG"})
+    assert response.status_code == 503
+    detail = response.json()["detail"]
+    assert isinstance(detail, str) and detail.strip()
+    assert "Ошибка сервиса генерации:" in caplog.text
+    assert secret_key not in response.text
+    assert raw_message not in response.text
+    assert secret_key not in caplog.text
+    assert raw_message not in caplog.text
