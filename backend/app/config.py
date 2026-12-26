@@ -20,4 +20,4 @@ class Settings(BaseSettings):
     score_threshold: float = Field(default=0.81, ge=0, le=1)
     openai_api_key: SecretStr | None = None
     openai_base_url: AnyHttpUrl | None = Field(default=None, strict=True)
-    openai_model: str = "gpt-4.1-mini"
+    openai_model: str = "gpt-6-luna"

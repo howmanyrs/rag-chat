@@ -220,7 +220,7 @@ def test_cors_question_validation_and_missing_key(settings, create_app):
         assert response.status_code == 503 and "OPENAI_API_KEY" in response.json()["detail"]
 
 
-def chat_completion_response(content, *, model="gpt-4.1-mini", finish_reason="stop"):
+def chat_completion_response(content, *, model="gpt-6-luna", finish_reason="stop"):
     return httpx2.Response(
         200,
         json={
@@ -279,7 +279,7 @@ def test_chat_completions_api_and_grounded_sources(settings, create_app, monkeyp
             ],
         }
         call = calls[0]
-        assert call["model"] == "gpt-4.1-mini"
+        assert call["model"] == "gpt-6-luna"
         assert not {"reasoning", "store", "max_output_tokens", "response_format"} & call.keys()
         assert [message["role"] for message in call["messages"]] == ["system", "user"]
         assert '"answer"' in call["messages"][0]["content"]
