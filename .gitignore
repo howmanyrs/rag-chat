@@ -1,6 +1,7 @@
 # Node / VitePress
 node_modules/
 docs/.vitepress/dist/
+docs/.vitepress/.build-*/
 docs/.vitepress/cache/
 
 # Python
@@ -11,6 +12,7 @@ venv/
 
 # Vector DB & Local Env
 qdrant_data/
+backend/.cache/
 .env
 .env.local
 
