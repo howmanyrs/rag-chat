@@ -1,33 +1,84 @@
+import { existsSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitepress'
+
+const docsDir = fileURLToPath(new URL('..', import.meta.url))
+
+/** Оставляет в меню только написанные страницы: пункт появится сам, когда файл добавят в docs/. */
+function existing(items: { text: string; link: string }[]) {
+  return items.filter((item) => existsSync(`${docsDir}${item.link}.md`))
+}
 
 export default defineConfig({
   lang: 'ru-RU',
-  title: 'База знаний',
-  description: 'База знаний на VitePress со встроенным RAG-ассистентом',
+  title: 'База знаний УрФУ',
+  description: 'Правила и сервисы УрФУ для студентов: учёба, стипендии, общежитие. С ассистентом, который отвечает по статьям',
   cleanUrls: true,
 
   themeConfig: {
     nav: [
       { text: 'Главная', link: '/' },
-      { text: 'RAG и поиск', link: '/ai/rag' },
-      { text: 'Веб-технологии', link: '/web/static-site-generators' }
+      { text: 'Учёба', link: '/study/brs' },
+      { text: 'Финансы', link: '/finance/scholarships' },
+      { text: 'Кампус', link: '/campus/dormitory' },
+      { text: 'Сервисы', link: '/services/account' },
+      ...existing([{ text: 'Студенческая жизнь', link: '/life/organizations' }])
     ],
 
     sidebar: [
       {
-        text: 'Искусственный интеллект и поиск',
-        items: [
-          { text: 'Поисково-дополненная генерация (RAG)', link: '/ai/rag' },
-          { text: 'Векторные базы данных', link: '/ai/vector-databases' }
-        ]
+        text: 'Учёба',
+        items: existing([
+          { text: 'Балльно-рейтинговая система (БРС)', link: '/study/brs' },
+          { text: 'Онлайн-курсы и прокторинг', link: '/study/online-courses' },
+          { text: 'Практика студентов', link: '/study/internship' },
+          { text: 'Международный обмен', link: '/study/exchange' },
+          { text: 'Военный учебный центр', link: '/study/military-training' }
+        ])
       },
       {
-        text: 'Веб-технологии',
-        items: [
-          { text: 'Генераторы статических сайтов', link: '/web/static-site-generators' }
-        ]
+        text: 'Пересдачи, отпуск и перевод',
+        items: existing([
+          { text: 'Пересдачи и комиссия', link: '/study/retakes' },
+          { text: 'Академический отпуск', link: '/study/academic-leave' },
+          { text: 'Перевод на другую программу', link: '/study/transfer' },
+          { text: 'Отчисление и восстановление', link: '/study/expulsion-reinstatement' }
+        ])
+      },
+      {
+        text: 'Финансы',
+        items: existing([
+          { text: 'Стипендии', link: '/finance/scholarships' },
+          { text: 'Материальная поддержка', link: '/finance/material-support' },
+          { text: 'Оплата обучения', link: '/finance/tuition' }
+        ])
+      },
+      {
+        text: 'Кампус и общежитие',
+        items: existing([
+          { text: 'Заселение и плата за общежитие', link: '/campus/dormitory' },
+          { text: 'Пропуск и студенческий билет', link: '/campus/pass-and-student-card' },
+          { text: 'Корпуса и аудитории', link: '/campus/navigation' },
+          { text: 'Медицинское обслуживание', link: '/campus/healthcare' }
+        ])
+      },
+      {
+        text: 'Сервисы',
+        items: existing([
+          { text: 'Учётная запись и Wi-Fi', link: '/services/account' },
+          { text: 'Справки и документы', link: '/services/certificates' },
+          { text: 'Библиотека', link: '/services/library' }
+        ])
+      },
+      {
+        text: 'Студенческая жизнь',
+        items: existing([
+          { text: 'Студенческие организации', link: '/life/organizations' },
+          { text: 'Секции и физкультура', link: '/life/sports' },
+          { text: 'Стажировки и работа', link: '/life/career' }
+        ])
       }
-    ],
+    ].filter((section) => section.items.length > 0),
 
     search: {
       provider: 'local',
