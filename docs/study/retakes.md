@@ -30,6 +30,6 @@ updated: 2026-12-27
 
 ## Источники
 
-- [Статья 58 Федерального закона № 273-ФЗ об аттестации и задолженности](https://zakonbaza.com/fz-273-2012/st-58/).
+- [Статья 58 Федерального закона № 273-ФЗ об аттестации и задолженности](https://legalacts.ru/doc/273_FZ-ob-obrazovanii/glava-6/statja-58/).
 - [Положение УрФУ о ликвидации академических задолженностей, раздел 6](https://nti.urfu.ru/data/pages/24/Polozhenie_o_likvidacii_akadem_zadolzhennostei__785833_v1_.pdf).
 - [Изменение № 2 к положению УрФУ о ликвидации задолженностей](https://nti.urfu.ru/data/pages/24/Izmenenija_2_O_likvidacii_akademicheskoi_zadolzhennosti.pdf).

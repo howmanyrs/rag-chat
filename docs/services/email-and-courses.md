@@ -26,4 +26,4 @@ updated: 2026-12-27
 
 - [Регламент реализации учебных дисциплин с применением онлайн-курсов в УрФУ СМК-ПВД-7.5-01-302-2022](https://urfu.ru/fileadmin/user_upload/urfu.ru/documents/education/2021/Reglament_realizacii_uchebnykh_disciplin_s_primeneniem_onlai__n-kursov_v_UrF....pdf), приказ № 811/03 от 05.09.2022.
 - [Портал «Онлайн-обучение в УрФУ»](https://inf-online.urfu.ru/ru/), просмотрен 26.12.2026.
-- [Справка платформы УрФУ о регистрации и доступе](https://old.courses.openedu.urfu.ru/helpdesk/kb/1/).
+- [Каталог курсов на платформе УрФУ](https://courses.openedu.urfu.ru/).

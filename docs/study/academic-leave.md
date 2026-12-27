@@ -30,4 +30,4 @@ updated: 2026-12-27
 
 ## Источники
 
-- [Приказ Минобрнауки России от 04.04.2025 № 303, пункты 1–8](https://base.garant.ru/411988334/).
+- [Приказ Минобрнауки России от 04.04.2025 № 303, пункты 1–8](https://edu.garant.ru/files/8/6/1300268/prikaz_ministerstva_nauki_i_visshego_obrazovaniya_rossiyskoy_federatsii_ot_4_aprelya.pdf).
