@@ -20,7 +20,8 @@ export default defineConfig({
       { text: 'Главная', link: '/' },
       { text: 'Учёба', link: '/study/brs' },
       { text: 'Стипендии и выплаты', link: '/finance/scholarships' },
-      { text: 'Кампус и сервисы', link: '/campus/dormitory' }
+      { text: 'Кампус', link: '/campus/dormitory' },
+      { text: 'Сервисы', link: '/services/account' }
     ],
 
     sidebar: [
@@ -45,36 +46,30 @@ export default defineConfig({
       {
         text: 'Стипендии и выплаты',
         items: existing([
-          { text: 'Стипендии студентов', link: '/finance/scholarships' },
-          { text: 'Материальная поддержка', link: '/finance/material-support' }
+          { text: 'Размеры и сроки выплат', link: '/finance/scholarships' },
+          { text: 'Академическая стипендия', link: '/finance/academic-scholarship' },
+          { text: 'Повышенная стипендия за учёбу', link: '/finance/enhanced-scholarship' },
+          { text: 'Социальная стипендия', link: '/finance/social-scholarship' },
+          { text: 'Материальная поддержка бюджетников', link: '/finance/material-support' },
+          { text: 'Материальная помощь контрактникам', link: '/finance/contract-support' }
         ])
       },
       {
         text: 'Кампус и общежитие',
         items: existing([
           { text: 'Поселение в общежитие', link: '/campus/dormitory' },
-          { text: 'Пропуск и студенческий билет', link: '/campus/pass-and-student-card' }
+          { text: 'Плата за общежитие', link: '/campus/dormitory-fees' },
+          { text: 'Электронный пропуск', link: '/campus/access-pass' },
+          { text: 'Студенческий билет', link: '/campus/student-card' }
         ])
       },
       {
         text: 'Сервисы',
         items: existing([
-          { text: 'Учётная запись и Wi‑Fi', link: '/services/account' }
-        ])
-      },
-      {
-        text: 'Искусственный интеллект и поиск',
-        collapsed: true,
-        items: existing([
-          { text: 'Поисково-дополненная генерация (RAG)', link: '/ai/rag' },
-          { text: 'Векторные базы данных', link: '/ai/vector-databases' }
-        ])
-      },
-      {
-        text: 'Веб-технологии',
-        collapsed: true,
-        items: existing([
-          { text: 'Генераторы статических сайтов', link: '/web/static-site-generators' }
+          { text: 'Учётная запись и пароль', link: '/services/account' },
+          { text: 'Корпоративная почта и онлайн-курсы', link: '/services/email-and-courses' },
+          { text: 'Wi-Fi и интернет', link: '/services/wifi' },
+          { text: 'Выдача и продление книг', link: '/services/library' }
         ])
       }
     ].filter((section) => section.items.length > 0),
