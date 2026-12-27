@@ -19,9 +19,10 @@ export default defineConfig({
     nav: [
       { text: 'Главная', link: '/' },
       { text: 'Учёба', link: '/study/brs' },
-      { text: 'Стипендии и выплаты', link: '/finance/scholarships' },
+      { text: 'Финансы', link: '/finance/scholarships' },
       { text: 'Кампус', link: '/campus/dormitory' },
-      { text: 'Сервисы', link: '/services/account' }
+      { text: 'Сервисы', link: '/services/account' },
+      ...existing([{ text: 'Студенческая жизнь', link: '/life/organizations' }])
     ],
 
     sidebar: [
@@ -30,46 +31,51 @@ export default defineConfig({
         items: existing([
           { text: 'Балльно-рейтинговая система (БРС)', link: '/study/brs' },
           { text: 'Онлайн-курсы и прокторинг', link: '/study/online-courses' },
-          { text: 'Практика студентов', link: '/study/internship' }
+          { text: 'Практика студентов', link: '/study/internship' },
+          { text: 'Международный обмен', link: '/study/exchange' },
+          { text: 'Военный учебный центр', link: '/study/military-training' }
         ])
       },
       {
-        text: 'Задолженности, отпуск и перевод',
+        text: 'Пересдачи, отпуск и перевод',
         items: existing([
-          { text: 'Пересдача экзамена и зачёта', link: '/study/retakes' },
-          { text: 'Комиссия по академической задолженности', link: '/study/academic-debt-committee' },
+          { text: 'Пересдачи и комиссия', link: '/study/retakes' },
           { text: 'Академический отпуск', link: '/study/academic-leave' },
           { text: 'Перевод на другую программу', link: '/study/transfer' },
           { text: 'Отчисление и восстановление', link: '/study/expulsion-reinstatement' }
         ])
       },
       {
-        text: 'Стипендии и выплаты',
+        text: 'Финансы',
         items: existing([
-          { text: 'Размеры и сроки выплат', link: '/finance/scholarships' },
-          { text: 'Академическая стипендия', link: '/finance/academic-scholarship' },
-          { text: 'Повышенная стипендия за учёбу', link: '/finance/enhanced-scholarship' },
-          { text: 'Социальная стипендия', link: '/finance/social-scholarship' },
-          { text: 'Материальная поддержка бюджетников', link: '/finance/material-support' },
-          { text: 'Материальная помощь контрактникам', link: '/finance/contract-support' }
+          { text: 'Стипендии', link: '/finance/scholarships' },
+          { text: 'Материальная поддержка', link: '/finance/material-support' },
+          { text: 'Оплата обучения', link: '/finance/tuition' }
         ])
       },
       {
         text: 'Кампус и общежитие',
         items: existing([
-          { text: 'Поселение в общежитие', link: '/campus/dormitory' },
-          { text: 'Плата за общежитие', link: '/campus/dormitory-fees' },
-          { text: 'Электронный пропуск', link: '/campus/access-pass' },
-          { text: 'Студенческий билет', link: '/campus/student-card' }
+          { text: 'Заселение и плата за общежитие', link: '/campus/dormitory' },
+          { text: 'Пропуск и студенческий билет', link: '/campus/pass-and-student-card' },
+          { text: 'Корпуса и аудитории', link: '/campus/navigation' },
+          { text: 'Медицинское обслуживание', link: '/campus/healthcare' }
         ])
       },
       {
         text: 'Сервисы',
         items: existing([
-          { text: 'Учётная запись и пароль', link: '/services/account' },
-          { text: 'Корпоративная почта и онлайн-курсы', link: '/services/email-and-courses' },
-          { text: 'Wi-Fi и интернет', link: '/services/wifi' },
-          { text: 'Выдача и продление книг', link: '/services/library' }
+          { text: 'Учётная запись и Wi-Fi', link: '/services/account' },
+          { text: 'Справки и документы', link: '/services/certificates' },
+          { text: 'Библиотека', link: '/services/library' }
+        ])
+      },
+      {
+        text: 'Студенческая жизнь',
+        items: existing([
+          { text: 'Студенческие организации', link: '/life/organizations' },
+          { text: 'Секции и физкультура', link: '/life/sports' },
+          { text: 'Стажировки и работа', link: '/life/career' }
         ])
       }
     ].filter((section) => section.items.length > 0),
